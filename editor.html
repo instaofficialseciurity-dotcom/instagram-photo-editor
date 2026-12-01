@@ -1,0 +1,519 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PHOTO EDIT</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 20px;
+    background: #101b25;
+    color: white;
+    font-family: Arial, sans-serif;
+}
+
+header {
+    text-align: center;
+    margin-bottom: 25px;
+}
+
+h1 {
+    color: #55d6be;
+    letter-spacing: 4px;
+}
+
+#welcomeText {
+    color: #b8c7d1;
+}
+
+.container {
+    max-width: 600px;
+    margin: auto;
+    background: #1b2b38;
+    padding: 20px;
+    border-radius: 16px;
+}
+
+button {
+    padding: 13px;
+    border: none;
+    border-radius: 8px;
+    background: #55d6be;
+    color: #10212b;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.main-button {
+    width: 100%;
+    margin-bottom: 15px;
+}
+
+.preview {
+    width: 100%;
+    min-height: 180px;
+    background: #101b25;
+    border: 1px dashed #526777;
+    border-radius: 10px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+    margin-bottom: 20px;
+}
+
+canvas {
+    max-width: 100%;
+    max-height: 450px;
+    display: block;
+}
+
+#placeholder {
+    color: #b8c7d1;
+    text-align: center;
+    padding: 20px;
+}
+
+.control {
+    margin: 20px 0;
+}
+
+.control label {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+}
+
+input[type="range"] {
+    width: 100%;
+    accent-color: #55d6be;
+}
+
+.tools {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin: 20px 0;
+}
+
+.tools button {
+    background: #344b5b;
+    color: white;
+}
+
+.tools button:active {
+    background: #55d6be;
+    color: #10212b;
+}
+
+.actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+#downloadBtn {
+    background: #55d6be;
+}
+
+#resetBtn {
+    background: #526777;
+    color: white;
+}
+
+@media(max-width: 350px) {
+    .tools {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>PHOTO EDIT</h1>
+    <p id="welcomeText">Your personal photo studio</p>
+</header>
+
+<div class="container">
+
+    <input
+        type="file"
+        id="photoInput"
+        accept="image/*"
+        hidden>
+
+    <button class="main-button" id="openBtn">
+        OPEN GALLERY
+    </button>
+
+    <div class="preview">
+        <div id="placeholder">
+            Select a photo to start editing
+        </div>
+
+        <canvas id="canvas" hidden></canvas>
+    </div>
+
+    <h3>Adjustments</h3>
+
+    <div class="control">
+        <label>
+            <span>Brightness</span>
+            <span id="brightnessValue">100%</span>
+        </label>
+        <input type="range" id="brightness"
+            min="0" max="200" value="100">
+    </div>
+
+    <div class="control">
+        <label>
+            <span>Contrast</span>
+            <span id="contrastValue">100%</span>
+        </label>
+        <input type="range" id="contrast"
+            min="0" max="200" value="100">
+    </div>
+
+    <div class="control">
+        <label>
+            <span>Saturation</span>
+            <span id="saturationValue">100%</span>
+        </label>
+        <input type="range" id="saturation"
+            min="0" max="200" value="100">
+    </div>
+
+    <h3>Editing Tools</h3>
+
+    <div class="tools">
+        <button id="rotateLeft">ROTATE LEFT</button>
+        <button id="rotateRight">ROTATE RIGHT</button>
+        <button id="flipH">FLIP HORIZONTAL</button>
+        <button id="flipV">FLIP VERTICAL</button>
+        <button id="grayscale">BLACK & WHITE</button>
+        <button id="sepia">SEPIA</button>
+        <button id="invert">INVERT</button>
+        <button id="normal">NORMAL</button>
+    </div>
+
+    <div class="actions">
+        <button id="resetBtn">RESET</button>
+        <button id="downloadBtn">DOWNLOAD PHOTO</button>
+    </div>
+
+</div>
+
+<script>
+
+// USER NAME
+
+const first = sessionStorage.getItem("userFirstName") || "";
+const last = sessionStorage.getItem("userLastName") || "";
+
+document.getElementById("welcomeText").textContent =
+    first || last
+    ? "Welcome, " + first + " " + last
+    : "Your personal photo studio";
+
+
+// ELEMENTS
+
+const photoInput = document.getElementById("photoInput");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const placeholder = document.getElementById("placeholder");
+
+let originalImage = null;
+
+let settings = {
+    brightness: 100,
+    contrast: 100,
+    saturation: 100,
+    rotation: 0,
+    flipH: 1,
+    flipV: 1,
+    filter: "none"
+};
+
+
+// OPEN GALLERY
+
+document.getElementById("openBtn").addEventListener("click", () => {
+    photoInput.click();
+});
+
+photoInput.addEventListener("change", function() {
+
+    const file = this.files[0];
+
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+        alert("Please select an image.");
+        return;
+    }
+
+    const reader = new FileReader();
+
+    reader.onload = function(event) {
+
+        const img = new Image();
+
+        img.onload = function() {
+
+            originalImage = img;
+
+            settings = {
+                brightness: 100,
+                contrast: 100,
+                saturation: 100,
+                rotation: 0,
+                flipH: 1,
+                flipV: 1,
+                filter: "none"
+            };
+
+            updateLabels();
+            drawImage();
+
+            placeholder.hidden = true;
+            canvas.hidden = false;
+        };
+
+        img.src = event.target.result;
+    };
+
+    reader.readAsDataURL(file);
+});
+
+
+// DRAW IMAGE
+
+function drawImage() {
+
+    if (!originalImage) return;
+
+    const angle = settings.rotation * Math.PI / 180;
+
+    const rotated = settings.rotation % 180 !== 0;
+
+    canvas.width = rotated
+        ? originalImage.height
+        : originalImage.width;
+
+    canvas.height = rotated
+        ? originalImage.width
+        : originalImage.height;
+
+    ctx.save();
+
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+
+    ctx.rotate(angle);
+
+    ctx.scale(settings.flipH, settings.flipV);
+
+    ctx.filter =
+        "brightness(" + settings.brightness + "%) " +
+        "contrast(" + settings.contrast + "%) " +
+        "saturate(" + settings.saturation + "%)";
+
+    if (settings.filter === "grayscale") {
+        ctx.filter += " grayscale(100%)";
+    }
+
+    if (settings.filter === "sepia") {
+        ctx.filter += " sepia(100%)";
+    }
+
+    if (settings.filter === "invert") {
+        ctx.filter += " invert(100%)";
+    }
+
+    ctx.drawImage(
+        originalImage,
+        -originalImage.width / 2,
+        -originalImage.height / 2
+    );
+
+    ctx.restore();
+}
+
+
+// SLIDER CONTROLS
+
+function connectSlider(id, property, labelId) {
+
+    const slider = document.getElementById(id);
+
+    slider.addEventListener("input", function() {
+
+        settings[property] = Number(this.value);
+
+        document.getElementById(labelId).textContent =
+            this.value + "%";
+
+        drawImage();
+    });
+}
+
+connectSlider("brightness", "brightness", "brightnessValue");
+connectSlider("contrast", "contrast", "contrastValue");
+connectSlider("saturation", "saturation", "saturationValue");
+
+
+// ROTATION
+
+document.getElementById("rotateLeft").onclick = function() {
+    if (!originalImage) return;
+
+    settings.rotation -= 90;
+    drawImage();
+};
+
+document.getElementById("rotateRight").onclick = function() {
+    if (!originalImage) return;
+
+    settings.rotation += 90;
+    drawImage();
+};
+
+
+// FLIP
+
+document.getElementById("flipH").onclick = function() {
+    if (!originalImage) return;
+
+    settings.flipH *= -1;
+    drawImage();
+};
+
+document.getElementById("flipV").onclick = function() {
+    if (!originalImage) return;
+
+    settings.flipV *= -1;
+    drawImage();
+};
+
+
+// FILTERS
+
+document.getElementById("grayscale").onclick = function() {
+    if (!originalImage) return;
+
+    settings.filter = "grayscale";
+    drawImage();
+};
+
+document.getElementById("sepia").onclick = function() {
+    if (!originalImage) return;
+
+    settings.filter = "sepia";
+    drawImage();
+};
+
+document.getElementById("invert").onclick = function() {
+    if (!originalImage) return;
+
+    settings.filter = "invert";
+    drawImage();
+};
+
+document.getElementById("normal").onclick = function() {
+    if (!originalImage) return;
+
+    settings.filter = "none";
+    drawImage();
+};
+
+
+// UPDATE LABELS
+
+function updateLabels() {
+
+    document.getElementById("brightness").value =
+        settings.brightness;
+
+    document.getElementById("contrast").value =
+        settings.contrast;
+
+    document.getElementById("saturation").value =
+        settings.saturation;
+
+    document.getElementById("brightnessValue").textContent =
+        settings.brightness + "%";
+
+    document.getElementById("contrastValue").textContent =
+        settings.contrast + "%";
+
+    document.getElementById("saturationValue").textContent =
+        settings.saturation + "%";
+}
+
+
+// RESET
+
+document.getElementById("resetBtn").onclick = function() {
+
+    if (!originalImage) return;
+
+    settings = {
+        brightness: 100,
+        contrast: 100,
+        saturation: 100,
+        rotation: 0,
+        flipH: 1,
+        flipV: 1,
+        filter: "none"
+    };
+
+    updateLabels();
+    drawImage();
+};
+
+
+// DOWNLOAD
+
+document.getElementById("downloadBtn").onclick = function() {
+
+    if (!originalImage) {
+        alert("Please select a photo first.");
+        return;
+    }
+
+    canvas.toBlob(blob => {
+
+        if (!blob) {
+            alert("Unable to download image.");
+            return;
+        }
+
+        let url = URL.createObjectURL(blob);
+        let a = document.createElement("a");
+
+        a.href = url;
+        a.download = "edited-photo.png";
+        a.click();
+
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+    }, "image/png");
+
+    updateLabels();
+};
+
+</script>
+
+</body>
+</html>
